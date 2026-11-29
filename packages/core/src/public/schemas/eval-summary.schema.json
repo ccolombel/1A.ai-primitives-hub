@@ -1,0 +1,191 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://github.com/AmadeusITGroup/ai-primitives-hub/schemas/eval-summary.schema.json",
+  "title": "Eval summary",
+  "description": "LLM evaluation results for a skill or other primitive, including pass rates with/without the skill, blind comparison wins, and usage metrics.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "items"],
+  "properties": {
+    "schemaVersion": {
+      "const": 1,
+      "description": "Version of the eval summary schema."
+    },
+    "items": {
+      "type": "object",
+      "description": "Evaluation results keyed by item identifier.",
+      "minProperties": 1,
+      "additionalProperties": {
+        "$ref": "#/definitions/evalItemSummary"
+      }
+    }
+  },
+  "definitions": {
+    "evalItemSummary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "framework", "suite", "latest", "history"],
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": ["prompt", "instruction", "chat-mode", "agent", "skill", "plugin", "hook", "mcp-server", "steering", "spec", "command", "rule", "output-style", "tool", "power", "knowledge", "playbook"],
+          "description": "Primitive kind being evaluated."
+        },
+        "framework": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["name", "version"],
+          "properties": {
+            "name": { "type": "string", "description": "Evaluation framework name." },
+            "version": { "type": "string", "description": "Framework version." }
+          }
+        },
+        "suite": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["evalCount", "sha256"],
+          "properties": {
+            "evalCount": { "type": "integer", "minimum": 0, "description": "Number of evaluations in the suite." },
+            "sha256": { "type": "string", "description": "Hash of the evaluation suite." },
+            "path": { "type": "string", "minLength": 1, "pattern": "^(?!/)(?!.*\\\\)(?!.*(?:^|/)\\.\\.(?:/|$)).+$", "description": "Repo-relative POSIX path of the eval suite file at the release revision." }
+          }
+        },
+        "latest": { "$ref": "#/definitions/evalRunSummary" },
+        "history": {
+          "type": "array",
+          "description": "Historical evaluation results, oldest first.",
+          "items": { "$ref": "#/definitions/evalHistoryEntry" }
+        }
+      }
+    },
+    "evalRunSummary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["iteration", "date", "evalsRun", "harness", "models", "passRate", "blindComparison", "usage", "reportUrl"],
+      "properties": {
+        "iteration": { "type": "integer", "minimum": 0, "description": "Iteration number." },
+        "date": { "type": "string", "description": "ISO-8601 date of the run." },
+        "evalsRun": { "type": "integer", "minimum": 0, "description": "Number of evaluations run." },
+        "harness": { "type": "string", "description": "Test harness used." },
+        "models": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Models tested."
+        },
+        "passRate": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["withSkill", "withoutSkill", "previous"],
+          "properties": {
+            "withSkill": { "type": "number", "minimum": 0, "maximum": 1, "description": "Pass rate with the skill (0..1)." },
+            "withoutSkill": { "type": ["number", "null"], "minimum": 0, "maximum": 1, "description": "Pass rate without the skill (0..1), or null if unknown." },
+            "previous": { "type": ["number", "null"], "minimum": 0, "maximum": 1, "description": "Previous pass rate (0..1), or null if unknown." }
+          }
+        },
+        "blindComparison": {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["mode", "skillWins", "otherWins", "ties"],
+              "properties": {
+                "mode": { "type": "string", "enum": ["baseline", "regression"], "description": "Comparison mode." },
+                "skillWins": { "type": "integer", "minimum": 0, "description": "Number of evaluations where the skill won." },
+                "otherWins": { "type": "integer", "minimum": 0, "description": "Number of evaluations where the other won." },
+                "ties": { "type": "integer", "minimum": 0, "description": "Number of ties." }
+              }
+            },
+            { "type": "null" }
+          ]
+        },
+        "usage": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["totalTokens", "durationSeconds"],
+          "properties": {
+            "totalTokens": { "type": ["integer", "null"], "minimum": 0, "description": "Total tokens consumed, or null if unknown." },
+            "durationSeconds": { "type": ["number", "null"], "minimum": 0, "description": "Model API time in seconds, or null if unknown." }
+          }
+        },
+        "reportUrl": { "type": ["string", "null"], "description": "URL to full report, or null if not available." },
+        "activation": {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["shouldTrigger", "shouldNotTrigger"],
+              "properties": {
+                "shouldTrigger": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["total", "triggered"],
+                  "properties": {
+                    "total": { "type": "integer", "minimum": 0, "description": "Total number of should-trigger cases." },
+                    "triggered": { "type": "integer", "minimum": 0, "description": "Number of cases where the skill was triggered." }
+                  }
+                },
+                "shouldNotTrigger": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["total", "triggered"],
+                  "properties": {
+                    "total": { "type": "integer", "minimum": 0, "description": "Total number of should-not-trigger cases." },
+                    "triggered": { "type": "integer", "minimum": 0, "description": "Number of cases where the skill was triggered." }
+                  }
+                }
+              }
+            },
+            { "type": "null" }
+          ],
+          "description": "Skill triggering counts (optional)."
+        },
+        "trials": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["count", "passRateWithSkill", "passRateWithoutSkill"],
+          "properties": {
+            "count": { "type": "integer", "minimum": 2, "description": "Number of trials aggregated." },
+            "passRateWithSkill": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["min", "max"],
+              "properties": {
+                "min": { "type": "number", "minimum": 0, "maximum": 1, "description": "Minimum pass rate with skill across trials." },
+                "max": { "type": "number", "minimum": 0, "maximum": 1, "description": "Maximum pass rate with skill across trials." }
+              }
+            },
+            "passRateWithoutSkill": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["min", "max"],
+                  "properties": {
+                    "min": { "type": "number", "minimum": 0, "maximum": 1, "description": "Minimum pass rate without skill across trials." },
+                    "max": { "type": "number", "minimum": 0, "maximum": 1, "description": "Maximum pass rate without skill across trials." }
+                  }
+                },
+                { "type": "null" }
+              ]
+            }
+          },
+          "description": "Trial aggregation statistics (present only when count >= 2)."
+        }
+      }
+    },
+    "evalHistoryEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["iteration", "date", "skillVersion", "evalsRun", "passRateWithSkill", "passRateWithoutSkill", "totalTokens"],
+      "properties": {
+        "iteration": { "type": "integer", "minimum": 0, "description": "Iteration number." },
+        "date": { "type": "string", "description": "ISO-8601 date." },
+        "skillVersion": { "type": ["string", "null"], "description": "Skill version, or null if unknown." },
+        "evalsRun": { "type": "integer", "minimum": 0, "description": "Number of evaluations run." },
+        "passRateWithSkill": { "type": "number", "minimum": 0, "maximum": 1, "description": "Pass rate with skill (0..1)." },
+        "passRateWithoutSkill": { "type": ["number", "null"], "minimum": 0, "maximum": 1, "description": "Pass rate without skill (0..1), or null if unknown." },
+        "totalTokens": { "type": ["integer", "null"], "minimum": 0, "description": "Total tokens consumed, or null if unknown." }
+      }
+    }
+  }
+}

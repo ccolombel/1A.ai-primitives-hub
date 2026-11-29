@@ -20,7 +20,7 @@ const NAMESPACES = [
   'BUNDLE', 'INDEX', 'HUB', 'PRIMITIVE',
   'CONFIG', 'NETWORK', 'AUTH', 'FS',
   'PLUGIN', 'USAGE', 'INTERNAL', 'ARTIFACTORY',
-  'RECORD'
+  'RECORD', 'EVALS'
 ] as const;
 
 /**

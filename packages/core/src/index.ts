@@ -55,6 +55,9 @@ export { default as AGENT_PLUGIN_MANIFEST_SCHEMA } from './public/schemas/agent-
 /** Security rating report (`security rate`) JSON schema. */
 export { default as SECURITY_RATING_REPORT_SCHEMA } from './public/schemas/security-rating-report.schema.json';
 
+/** Eval summary JSON schema. */
+export { default as EVAL_SUMMARY_SCHEMA } from './public/schemas/eval-summary.schema.json';
+
 /**
  * Schema for the optional consumer governance configuration (`hub-governance.yml`).
  */

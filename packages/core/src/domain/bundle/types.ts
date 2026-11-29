@@ -14,6 +14,9 @@
  */
 
 import type {
+  EvalSummary,
+} from '../evals/types';
+import type {
   SourceType,
 } from '../source/types';
 import {
@@ -56,6 +59,8 @@ export interface Bundle {
   readme?: string;
   /** Source revision the cached readme corresponds to (e.g. release tag, commit sha). */
   readmeRevision?: string;
+  /** LLM evaluation results summary. */
+  evals?: EvalSummary;
 }
 
 /**
