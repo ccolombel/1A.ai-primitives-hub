@@ -28,6 +28,7 @@ import type {
 } from '@ai-primitives-hub/core';
 import {
   generateGitHubReleaseBundleId,
+  parseEvalSummary,
   parseGitHubOwnerRepo,
 } from '@ai-primitives-hub/core';
 import * as yaml from 'js-yaml';
@@ -88,6 +89,8 @@ interface DeploymentManifest {
   mcpServers?: Record<string, unknown>;
   /** Read only for the Marketplace webview's content-breakdown UI - see this module's own doc. */
   mcpInputs?: unknown[];
+  /** Optional eval summary from bundle build --eval-summary. */
+  evals?: unknown;
 }
 
 function isManifestAssetName(name: string): boolean {
@@ -250,6 +253,12 @@ export class GitHubAdapter extends BaseSourceAdapter {
     }
     if (manifest?.mcpInputs && Array.isArray(manifest.mcpInputs) && manifest.mcpInputs.length > 0) {
       (bundle as Bundle & { mcpInputs?: unknown[] }).mcpInputs = manifest.mcpInputs;
+    }
+
+    // Attach eval summary when present and valid.
+    const parsedEvals = parseEvalSummary(manifest?.evals);
+    if (parsedEvals !== undefined) {
+      bundle.evals = parsedEvals;
     }
 
     return bundle;

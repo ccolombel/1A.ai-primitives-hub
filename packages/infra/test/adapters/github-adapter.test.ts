@@ -199,6 +199,75 @@ describe('GitHubAdapter', () => {
       expect(bundles[0]).not.toHaveProperty('mcpServers');
     });
 
+    it('attaches a valid evals block to the bundle', async () => {
+      const manifestYaml = [
+        'id: my-collection',
+        'name: My Bundle',
+        'version: 1.0.0',
+        'evals:',
+        '  schemaVersion: 1',
+        '  items:',
+        '    example-skill:',
+        '      kind: skill',
+        '      framework:',
+        '        name: claude-plugin-eval',
+        '        version: 1.0.0',
+        '      suite:',
+        '        evalCount: 10',
+        '        sha256: abc123',
+        '      latest:',
+        '        iteration: 1',
+        '        date: "2024-01-01"',
+        '        evalsRun: 10',
+        '        harness: claude-plugin-eval',
+        '        models: [sonnet]',
+        '        passRate:',
+        '          withSkill: 0.9',
+        '          withoutSkill: null',
+        '          previous: null',
+        '        blindComparison: null',
+        '        usage:',
+        '          totalTokens: null',
+        '          durationSeconds: null',
+        '        reportUrl: null',
+        '      history: []'
+      ].join('\n');
+      const api = new FakeGitHubApi().seedJson(RELEASES_PATH, [makeRelease()]).seedText(MANIFEST_ASSET_URL, manifestYaml);
+
+      const bundles = await new GitHubAdapter(makeSource(), api).fetchBundles();
+
+      expect(bundles[0].evals).toBeDefined();
+      expect(bundles[0].evals?.schemaVersion).toBe(1);
+      expect(bundles[0].evals?.items['example-skill']).toBeDefined();
+    });
+
+    it('drops an invalid evals block but still returns the bundle', async () => {
+      const manifestYaml = [
+        'id: my-collection',
+        'name: My Bundle',
+        'version: 1.0.0',
+        'evals:',
+        '  schemaVersion: 999',
+        '  invalid: data'
+      ].join('\n');
+      const api = new FakeGitHubApi().seedJson(RELEASES_PATH, [makeRelease()]).seedText(MANIFEST_ASSET_URL, manifestYaml);
+
+      const bundles = await new GitHubAdapter(makeSource(), api).fetchBundles();
+
+      expect(bundles).toHaveLength(1);
+      expect(bundles[0]).not.toHaveProperty('evals');
+      expect('evals' in bundles[0]).toBe(false);
+    });
+
+    it('leaves evals undefined when the manifest has none', async () => {
+      const api = new FakeGitHubApi().seedJson(RELEASES_PATH, [makeRelease()]).seedText(MANIFEST_ASSET_URL, MANIFEST_YAML);
+
+      const bundles = await new GitHubAdapter(makeSource(), api).fetchBundles();
+
+      expect(bundles[0]).not.toHaveProperty('evals');
+      expect('evals' in bundles[0]).toBe(false);
+    });
+
     it('skips a release missing a manifest asset', async () => {
       const release = makeRelease({ assets: [{ name: 'bundle.zip', browser_download_url: '', url: BUNDLE_ASSET_URL, size: 10 }] });
       const api = new FakeGitHubApi().seedJson(RELEASES_PATH, [release]);

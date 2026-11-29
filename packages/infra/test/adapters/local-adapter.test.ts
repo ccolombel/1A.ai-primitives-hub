@@ -94,6 +94,82 @@ describe('LocalAdapter', () => {
     expect(bundles.map((b) => b.id)).toEqual(['my-bundle']);
   });
 
+  it('attaches a valid evals block to the bundle', async () => {
+    const manifestYaml = [
+      'id: my-bundle',
+      'name: My Bundle',
+      'version: 1.0.0',
+      'description: A test bundle',
+      'author: tester',
+      'evals:',
+      '  schemaVersion: 1',
+      '  items:',
+      '    example-skill:',
+      '      kind: skill',
+      '      framework:',
+      '        name: claude-plugin-eval',
+      '        version: 1.0.0',
+      '      suite:',
+      '        evalCount: 10',
+      '        sha256: abc123',
+      '      latest:',
+      '        iteration: 1',
+      '        date: "2024-01-01"',
+      '        evalsRun: 10',
+      '        harness: claude-plugin-eval',
+      '        models: [sonnet]',
+      '        passRate:',
+      '          withSkill: 0.9',
+      '          withoutSkill: null',
+      '          previous: null',
+      '        blindComparison: null',
+      '        usage:',
+      '          totalTokens: null',
+      '          durationSeconds: null',
+      '        reportUrl: null',
+      '      history: []'
+    ].join('\n');
+    const fs = new InMemoryFileSystem();
+    fs.seed('/registry/my-bundle/deployment-manifest.yml', manifestYaml, 1_700_000_000_000);
+
+    const bundles = await new LocalAdapter(makeSource(), fs).fetchBundles();
+
+    expect(bundles[0].evals).toBeDefined();
+    expect(bundles[0].evals?.schemaVersion).toBe(1);
+    expect(bundles[0].evals?.items['example-skill']).toBeDefined();
+  });
+
+  it('drops an invalid evals block but still returns the bundle', async () => {
+    const manifestYaml = [
+      'id: my-bundle',
+      'name: My Bundle',
+      'version: 1.0.0',
+      'description: A test bundle',
+      'author: tester',
+      'evals:',
+      '  schemaVersion: 999',
+      '  invalid: data'
+    ].join('\n');
+    const fs = new InMemoryFileSystem();
+    fs.seed('/registry/my-bundle/deployment-manifest.yml', manifestYaml, 1_700_000_000_000);
+
+    const bundles = await new LocalAdapter(makeSource(), fs).fetchBundles();
+
+    expect(bundles).toHaveLength(1);
+    expect(bundles[0]).not.toHaveProperty('evals');
+    expect('evals' in bundles[0]).toBe(false);
+  });
+
+  it('leaves evals undefined when the manifest has none', async () => {
+    const fs = new InMemoryFileSystem();
+    fs.seed('/registry/my-bundle/deployment-manifest.yml', MANIFEST_YAML);
+
+    const bundles = await new LocalAdapter(makeSource(), fs).fetchBundles();
+
+    expect(bundles[0]).not.toHaveProperty('evals');
+    expect('evals' in bundles[0]).toBe(false);
+  });
+
   it('reports metadata including bundle count and directory mtime', async () => {
     const fs = new InMemoryFileSystem();
     fs.seed('/registry/my-bundle/deployment-manifest.yml', MANIFEST_YAML);

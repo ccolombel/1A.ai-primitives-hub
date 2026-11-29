@@ -20,6 +20,9 @@ import type {
   SourceMetadata,
   ValidationResult,
 } from '@ai-primitives-hub/core';
+import {
+  parseEvalSummary,
+} from '@ai-primitives-hub/core';
 import archiver from 'archiver';
 import * as yaml from 'js-yaml';
 import {
@@ -46,6 +49,8 @@ interface LocalManifest {
     optional: boolean;
   }[];
   license?: string;
+  /** Optional eval summary from bundle build --eval-summary. */
+  evals?: unknown;
 }
 
 const MANIFEST_FILE_NAME = 'deployment-manifest.yml';
@@ -196,7 +201,7 @@ export class LocalAdapter extends BaseSourceAdapter {
         const size = await this.calculateDirectorySize(bundleDir);
         const declaredSize = manifest.size;
 
-        bundles.push({
+        const bundle: Bundle = {
           id: manifest.id,
           name: manifest.name,
           version: manifest.version,
@@ -211,7 +216,15 @@ export class LocalAdapter extends BaseSourceAdapter {
           license: manifest.license ?? 'Unknown',
           downloadUrl: toFileUrl(bundleDir),
           manifestUrl: toFileUrl(manifestPath)
-        });
+        };
+
+        // Attach eval summary when present and valid.
+        const parsedEvals = parseEvalSummary(manifest.evals);
+        if (parsedEvals !== undefined) {
+          bundle.evals = parsedEvals;
+        }
+
+        bundles.push(bundle);
       } catch {
         // Skip bundles with an unreadable/malformed manifest; other bundles
         // in the same source should still load.
