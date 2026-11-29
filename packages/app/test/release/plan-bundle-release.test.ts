@@ -167,6 +167,41 @@ items:
       fs.rmSync(repo, { recursive: true, force: true });
     }
   }, REAL_FS_TIMEOUT_MS);
+
+  it('embeds evalSummary in the manifest', async () => {
+    const evalSummary = {
+      schemaVersion: 1 as const,
+      items: {
+        'hello.prompt': {
+          kind: 'prompt' as const,
+          framework: { name: 'test-framework', version: '1.0.0' },
+          suite: { evalCount: 10, sha256: 'abc123' },
+          latest: {
+            iteration: 1,
+            date: '2026-11-27',
+            evalsRun: 10,
+            harness: 'test-harness',
+            models: ['sonnet-4'],
+            passRate: { withSkill: 0.9, withoutSkill: null, previous: null },
+            blindComparison: null,
+            usage: { totalTokens: null, durationSeconds: null },
+            reportUrl: null
+          },
+          history: []
+        }
+      }
+    };
+
+    const result = await planBundleRelease({
+      repoRoot: '/repo',
+      collectionFile: COLLECTION_FILE,
+      version: '1.0.0',
+      sources: createSources({ ...baseFiles, LICENSE: 'License\n' }),
+      evalSummary
+    });
+
+    expect(result.plan.manifest.evals).toEqual(evalSummary);
+  });
 });
 
 describe('planBundleRelease() plugin items', () => {

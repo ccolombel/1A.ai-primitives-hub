@@ -16,9 +16,11 @@
 import * as path from 'node:path';
 import {
   applyReleaseLayout,
+  attachEvalSummary,
   type BundleArchiveLayout,
   createLegacyReleaseManifestPlan,
   createReleaseManifestPlan,
+  type EvalSummary,
   isMissingSourceLicenseError,
   LEGACY_RELEASE_WARNING,
   normalizePrimitiveKind,
@@ -50,6 +52,8 @@ export interface PlanBundleReleaseOptions {
   /** Source reader; defaults to {@link NodeReleaseSourceReader}. */
   sources?: ReleaseSourceReader;
   layout?: BundleArchiveLayout;
+  /** Optional eval summary to embed in the manifest. */
+  evalSummary?: EvalSummary;
 }
 
 /** A release plan and the warnings raised while planning it. */
@@ -223,6 +227,9 @@ export async function planBundleRelease(options: PlanBundleReleaseOptions): Prom
     );
     assertNoFatalPluginIssues(workingTreeFindings);
     const legacyLayout = applyReleaseLayout(await createLegacyReleaseManifestPlan(planOptions, sources), options.layout);
+    if (options.evalSummary) {
+      legacyLayout.plan.manifest = attachEvalSummary(legacyLayout.plan.manifest, options.evalSummary);
+    }
     return {
       plan: legacyLayout.plan,
       warnings: [LEGACY_RELEASE_WARNING, ...workingTreeFindings.warnings, ...legacyLayout.warnings]
@@ -230,5 +237,8 @@ export async function planBundleRelease(options: PlanBundleReleaseOptions): Prom
   }
   assertNoFatalPluginIssues(revisionFindings);
   const layout = applyReleaseLayout(plan, options.layout);
+  if (options.evalSummary) {
+    layout.plan.manifest = attachEvalSummary(layout.plan.manifest, options.evalSummary);
+  }
   return { plan: layout.plan, warnings: [...revisionFindings.warnings, ...layout.warnings] };
 }
