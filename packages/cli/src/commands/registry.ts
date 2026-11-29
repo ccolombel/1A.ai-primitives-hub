@@ -53,6 +53,9 @@ import {
   DoctorDiagnosticsCommand,
 } from './doctor';
 import {
+  EvalSummarizeCommand,
+} from './eval-summarize';
+import {
   ExplainCommand,
 } from './explain';
 import {
@@ -244,6 +247,7 @@ export const ALL_COMMAND_CLASSES: CommandClass[] = [
   HookCreateCommand,
   DoctorCommand,
   DoctorDiagnosticsCommand,
+  EvalSummarizeCommand,
   PluginsListCommand,
   SkillValidateCommand,
   PrimitiveValidateCommand,

@@ -32,9 +32,11 @@ import {
   planBundleRelease,
 } from '@ai-primitives-hub/app';
 import {
+  type EvalSummary,
   generateBundleId,
   normalizeRepoRelativePath,
   serializeReleaseManifest,
+  validateEvalSummary,
   validateManifest,
 } from '@ai-primitives-hub/core';
 import {
@@ -176,6 +178,7 @@ export class BundleBuildCommand extends Command {
         --out-dir <dir>             Output directory (default: dist)
         --repo-slug <slug>          Repo slug (owner-repo, or GITHUB_REPOSITORY env var, or cwd dirname)
         --layout <aph|apm>          Archive layout (default: aph; apm is experimental)
+        --eval-summary <file>       Embed an eval summary (from eval summarize) in the manifest
     `
   });
 
@@ -185,6 +188,7 @@ export class BundleBuildCommand extends Command {
   public outDir = Option.String('--out-dir');
   public repoSlug = Option.String('--repo-slug');
   public layout = Option.String('--layout', 'aph');
+  public evalSummary = Option.String('--eval-summary');
   public commandContext!: { ctx: Context };
 
   public async execute(): Promise<number> {
@@ -208,11 +212,21 @@ export class BundleBuildCommand extends Command {
       // injected working directories (Context invariant).
       const outDirRel = this.outDir ?? 'dist';
       const outDir = path.isAbsolute(outDirRel) ? outDirRel : path.join(cwd, outDirRel);
+
+      let evalSummary: EvalSummary | undefined;
+      if (this.evalSummary) {
+        const summaryPath = path.isAbsolute(this.evalSummary) ? this.evalSummary : path.join(cwd, this.evalSummary);
+        const summaryText = await ctx.fs.readFile(summaryPath);
+        const summaryData = JSON.parse(summaryText);
+        evalSummary = validateEvalSummary(summaryData);
+      }
+
       const { plan: releasePlan, warnings } = await planBundleRelease({
         repoRoot: cwd,
         collectionFile,
         version,
-        layout: this.layout
+        layout: this.layout,
+        evalSummary
       });
       const collectionId = String(releasePlan.manifest.id);
       if (typeof collectionId !== 'string' || collectionId.length === 0) {

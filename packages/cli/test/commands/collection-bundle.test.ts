@@ -1190,6 +1190,88 @@ items:
       const zipStat = await stat(envelope.data.zipAsset);
       expect(zipStat.size).toBeGreaterThan(0);
     });
+
+    it('embeds evals in the standalone and zipped manifest with --eval-summary', async () => {
+      const summaryPath = path.join(workspace, 'eval-summary.json');
+      const summary = {
+        schemaVersion: 1,
+        items: {
+          'hello.prompt': {
+            kind: 'prompt',
+            framework: { name: 'test-framework', version: '1.0.0' },
+            suite: { evalCount: 10, sha256: 'abc123' },
+            latest: {
+              iteration: 1,
+              date: '2026-11-27',
+              evalsRun: 10,
+              harness: 'test-harness',
+              models: ['sonnet-4'],
+              passRate: { withSkill: 0.9, withoutSkill: null, previous: null },
+              blindComparison: null,
+              usage: { totalTokens: null, durationSeconds: null },
+              reportUrl: null
+            },
+            history: []
+          }
+        }
+      };
+      await writeFile(summaryPath, JSON.stringify(summary));
+
+      const result = await run([
+        'bundle', 'build', '--version', '1.0.0',
+        '--collection-file', 'collections/foo.collection.yml',
+        '--eval-summary', summaryPath,
+        '-o', 'json'
+      ]);
+
+      expect(result.exitCode, `${result.stderr}\n${result.stdout}`).toBe(0);
+      const envelope = parseJson<{ zipAsset: string; manifestAsset: string }>(result.stdout);
+
+      // Check standalone manifest
+      const standaloneManifest = yaml.load(await readFile(envelope.data.manifestAsset, 'utf8')) as any;
+      expect(standaloneManifest.evals).toBeDefined();
+      expect(standaloneManifest.evals.items['hello.prompt'].latest.passRate.withSkill).toBe(0.9);
+
+      // Check zipped manifest
+      const files = await new ZipBundleExtractor().extract(await readFile(envelope.data.zipAsset));
+      const zippedManifest = yaml.load(new TextDecoder().decode(files.get('deployment-manifest.yml'))) as any;
+      expect(zippedManifest.evals).toBeDefined();
+      expect(zippedManifest.evals.items['hello.prompt'].latest.passRate.withSkill).toBe(0.9);
+    });
+
+    it('writes no evals key without --eval-summary', async () => {
+      const result = await run([
+        'bundle', 'build', '--version', '1.0.0',
+        '--collection-file', 'collections/foo.collection.yml',
+        '-o', 'json'
+      ]);
+
+      expect(result.exitCode, `${result.stderr}\n${result.stdout}`).toBe(0);
+      const envelope = parseJson<{ zipAsset: string; manifestAsset: string }>(result.stdout);
+
+      const standaloneManifest = yaml.load(await readFile(envelope.data.manifestAsset, 'utf8')) as any;
+      expect(standaloneManifest.evals).toBeUndefined();
+
+      const files = await new ZipBundleExtractor().extract(await readFile(envelope.data.zipAsset));
+      const zippedManifest = yaml.load(new TextDecoder().decode(files.get('deployment-manifest.yml'))) as any;
+      expect(zippedManifest.evals).toBeUndefined();
+    });
+
+    it('fails with EVALS.INVALID_SUMMARY when the summary file is invalid', async () => {
+      const summaryPath = path.join(workspace, 'invalid-summary.json');
+      await writeFile(summaryPath, JSON.stringify({ invalid: 'structure' }));
+
+      const result = await run([
+        'bundle', 'build', '--version', '1.0.0',
+        '--collection-file', 'collections/foo.collection.yml',
+        '--eval-summary', summaryPath,
+        '-o', 'json'
+      ]);
+
+      expect(result.exitCode).toBe(1);
+      const envelope = JSON.parse(result.stdout);
+      expect(envelope.errors[0].code).toBe('EVALS.INVALID_SUMMARY');
+    });
   });
 
   describe('version compute', () => {
