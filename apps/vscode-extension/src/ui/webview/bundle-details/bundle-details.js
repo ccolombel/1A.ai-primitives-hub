@@ -103,6 +103,27 @@
           });
           break;
         }
+        case 'openEvalReport': {
+          var reportUrl = actionElement.dataset.url;
+          if (reportUrl) {
+            vscode.postMessage({
+              type: 'openEvalReport',
+              url: reportUrl
+            });
+          }
+          break;
+        }
+        case 'openEvalCases': {
+          var casesPath = actionElement.dataset.path;
+          if (casesPath) {
+            vscode.postMessage({
+              type: 'openEvalCases',
+              path: casesPath,
+              url: actionElement.dataset.url || ''
+            });
+          }
+          break;
+        }
       }
     }
   });

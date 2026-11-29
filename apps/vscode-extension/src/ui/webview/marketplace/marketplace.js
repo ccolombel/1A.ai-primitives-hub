@@ -1179,6 +1179,9 @@
         + '<div class="bundle-title">' + escapeHtml(bundle.name) + '</div>'
         + '<div class="bundle-author">by ' + escapeHtml(bundle.author || 'Unknown') + ' • ' + escapeHtml(formatVersionLabel(bundle.version)) + '</div>'
         + '</div>'
+        + (bundle.evalQuality
+          ? '<span class="version-badge eval-badge" title="' + escapeHtml(bundle.evalQuality.tooltip) + '">' + escapeHtml(bundle.evalQuality.label) + '</span>'
+          : '')
 
         + '<div class="bundle-description">'
         + escapeHtml(bundle.description || 'No description available')

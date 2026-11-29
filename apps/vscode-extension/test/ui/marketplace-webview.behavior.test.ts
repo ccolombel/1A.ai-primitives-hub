@@ -543,4 +543,40 @@ suite('Marketplace webview behavior', () => {
       harness.dom.window.close();
     }
   });
+
+  test('renders the eval badge with its tooltip', () => {
+    const harness = createHarness();
+    try {
+      const bundle = {
+        ...makeBundle(),
+        evalQuality: {
+          label: 'Evaluated · +34 pts with skill',
+          tooltip: 'skill-eval · gpt-6-luna · 2026-12-01 · 8 cases'
+        }
+      };
+      loadBundles(harness, bundle);
+
+      const { document } = harness.dom.window;
+      const badge = document.querySelector('.eval-badge');
+      assert.ok(badge, 'eval badge should be present');
+      assert.strictEqual(badge.textContent, 'Evaluated · +34 pts with skill');
+      assert.strictEqual(badge.getAttribute('title'), 'skill-eval · gpt-6-luna · 2026-12-01 · 8 cases');
+    } finally {
+      harness.dom.window.close();
+    }
+  });
+
+  test('renders no eval badge for bundles without evals', () => {
+    const harness = createHarness();
+    try {
+      const bundle = makeBundle();
+      loadBundles(harness, bundle);
+
+      const { document } = harness.dom.window;
+      const badge = document.querySelector('.eval-badge');
+      assert.strictEqual(badge, null, 'eval badge should not be present');
+    } finally {
+      harness.dom.window.close();
+    }
+  });
 });

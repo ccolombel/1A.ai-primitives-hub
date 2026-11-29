@@ -14,6 +14,7 @@ import {
 } from '@ai-primitives-hub/app';
 import {
   isContributableCollectionSource,
+  isSafeSuitePath,
 } from '@ai-primitives-hub/core';
 import {
   extractGitHubSlugFromRemoteUrl,
@@ -72,13 +73,19 @@ import {
 import {
   VersionManager,
 } from '../utils/version-manager';
+import {
+  renderEvalQualitySection,
+} from './eval-quality-section';
+import {
+  describeEvalQuality,
+} from './eval-quality-view';
 
 /**
  * Message types sent from webview to extension
  */
 interface WebviewMessage {
   type: 'ready' | 'refresh' | 'search' | 'install' | 'update' | 'uninstall' | 'openDetails' | 'openPromptFile' | 'installVersion'
-    | 'getVersions' | 'toggleAutoUpdate' | 'openSourceRepository' | 'contributeCollection' | 'completeSetup' | 'openExternalLink';
+    | 'getVersions' | 'toggleAutoUpdate' | 'openSourceRepository' | 'contributeCollection' | 'completeSetup' | 'openExternalLink' | 'openEvalCases';
   bundleId?: string;
   filePath?: string;
   version?: string;
@@ -86,6 +93,7 @@ interface WebviewMessage {
   sourceId?: string;
   url?: string;
   query?: string;
+  path?: string;
 }
 
 // ContentBreakdown is imported from filter-utils
@@ -502,6 +510,11 @@ export class MarketplaceViewProvider implements vscode.WebviewViewProvider {
 
         const contributable = source ? (contributableBySourceId.get(source.id) ?? false) : false;
 
+        // Generate eval quality badge if evals are present
+        const evalQuality = bundle.evals
+          ? describeEvalQuality(bundle.evals).badge
+          : undefined;
+
         return {
           ...bundle,
           installed: !!installed,
@@ -512,7 +525,8 @@ export class MarketplaceViewProvider implements vscode.WebviewViewProvider {
           contentBreakdown,
           availableVersions,
           autoUpdateEnabled,
-          contributable
+          contributable,
+          evalQuality
         };
       });
 
@@ -772,7 +786,6 @@ export class MarketplaceViewProvider implements vscode.WebviewViewProvider {
         break;
       }
       default: {
-        // eslint-disable-next-line @typescript-eslint/restrict-template-expressions -- value is safely stringifiable at runtime
         this.logger.warn(`Unknown message type: ${message.type}`);
       }
     }
@@ -994,6 +1007,86 @@ export class MarketplaceViewProvider implements vscode.WebviewViewProvider {
     if (choice === 'Open') {
       await vscode.env.openExternal(parsed);
     }
+  }
+
+  /**
+   * Handle opening eval cases file from the Quality section.
+   *
+   * Re-validates the path, then looks for the file in workspace folders.
+   * If found, opens it with the custom evals editor if available, otherwise with default editor.
+   * If not found and URL is provided, delegates to external link handler.
+   * @param path - Repo-relative path to the eval cases file
+   * @param url - Optional GitHub blob URL as fallback
+   */
+  private async handleOpenEvalCases(path: string, url: string): Promise<void> {
+    // Re-validate path using the shared safety helper
+    if (!isSafeSuitePath(path)) {
+      this.logger.warn(`Rejecting unsafe eval cases path: ${path}`);
+      return;
+    }
+
+    // Try to find the file in workspace folders
+    const workspaceFolders = vscode.workspace.workspaceFolders;
+    if (workspaceFolders) {
+      for (const folder of workspaceFolders) {
+        const resolved = await resolveExistingPathInside(folder.uri.fsPath, path);
+        if (resolved) {
+          // Check if it's a regular file (not a directory or symlink pointing outside)
+          try {
+            const stat = await fs.promises.stat(resolved);
+            if (!stat.isFile()) {
+              continue; // Skip directories
+            }
+          } catch {
+            continue; // Skip if stat fails
+          }
+
+          const fileUri = vscode.Uri.file(resolved);
+
+          // Check if the custom evals editor extension is installed
+          const hasEvalsEditor = vscode.extensions.all.some((ext) => {
+            const contributes = ext.packageJSON?.contributes;
+            if (!contributes) {
+              return false;
+            }
+
+            const customEditors = contributes.customEditors;
+            if (!Array.isArray(customEditors)) {
+              return false;
+            }
+
+            return customEditors.some((editor: unknown) => {
+              if (typeof editor !== 'object' || editor === null) {
+                return false;
+              }
+
+              return (editor as { viewType?: unknown }).viewType === 'gsf.skillEditor.evals';
+            });
+          });
+
+          await (hasEvalsEditor ? vscode.commands.executeCommand('vscode.openWith', fileUri, 'gsf.skillEditor.evals') : vscode.commands.executeCommand('vscode.open', fileUri));
+          return;
+        }
+      }
+    }
+
+    // If not found locally and URL is provided, try external link
+    if (url) {
+      try {
+        const parsed = new URL(url);
+        if (parsed.protocol === 'https:') {
+          await this.handleOpenExternalLink(url);
+          return;
+        }
+      } catch {
+        // Invalid URL, fall through to message
+      }
+    }
+
+    // Show information message
+    await vscode.window.showInformationMessage(
+      'Open the skill\'s source repository in VS Code to edit its eval cases.'
+    );
   }
 
   /**
@@ -1439,6 +1532,16 @@ export class MarketplaceViewProvider implements vscode.WebviewViewProvider {
          </div>`
       : '';
 
+    const qualitySection = bundle.evals
+      ? renderEvalQualitySection(
+        describeEvalQuality(bundle.evals, {
+          repository: bundle.repository,
+          ref: bundle.readmeRevision
+        }),
+        this.escapeHtml.bind(this)
+      )
+      : '';
+
     const replacements: Record<string, string> = {
       cspSource: this.escapeHtml(cspSource),
       nonce,
@@ -1463,6 +1566,7 @@ export class MarketplaceViewProvider implements vscode.WebviewViewProvider {
       tagsSection,
       mcpServersSection,
       promptsSection,
+      qualitySection,
       autoUpdateEnabled: String(autoUpdateEnabled),
       bundleId: this.escapeHtml(bundleId)
     };
@@ -1783,6 +1887,31 @@ export class MarketplaceViewProvider implements vscode.WebviewViewProvider {
               // Update the panel with new status
               const newStatus = await this.registryManager.autoUpdateService?.isAutoUpdateEnabled(installed.bundleId) || false;
               panel.webview.postMessage({ type: 'autoUpdateStatusChanged', enabled: newStatus });
+
+              break;
+            }
+            case 'openEvalReport': {
+              const url = message.url;
+              if (typeof url === 'string') {
+                try {
+                  const parsed = new URL(url);
+                  if (parsed.protocol === 'https:') {
+                    await this.handleOpenExternalLink(parsed.href);
+                  } else {
+                    this.logger.warn(`Refusing to open non-https eval report URL: ${url}`);
+                  }
+                } catch (error) {
+                  this.logger.error(`Invalid eval report URL: ${url}`, error as Error);
+                }
+              }
+
+              break;
+            }
+            case 'openEvalCases': {
+              const { path: casesPath, url } = message;
+              if (typeof casesPath === 'string') {
+                await this.handleOpenEvalCases(casesPath, typeof url === 'string' ? url : '');
+              }
 
               break;
             }

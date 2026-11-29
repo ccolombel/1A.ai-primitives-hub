@@ -230,6 +230,7 @@ main { width: 100%; min-width: 0; }
 .version-item.uninstall { border-bottom: 1px solid var(--marketplace-border); color: var(--vscode-errorForeground); font-weight: 600; }
 .version-badge { padding: 2px 6px; border-radius: 8px; background: var(--vscode-badge-background); color: var(--vscode-badge-foreground); font-size: 10px; }
 .version-badge.latest { background: var(--marketplace-success); color: var(--vscode-editor-background); }
+.eval-badge { align-self: flex-start; margin: 8px 0 4px 0; }
 
 .categories-section { margin-top: 4px; }
 .category-pills { display: flex; flex-wrap: wrap; gap: 7px; }

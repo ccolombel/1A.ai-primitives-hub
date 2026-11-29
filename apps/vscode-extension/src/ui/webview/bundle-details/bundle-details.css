@@ -276,3 +276,110 @@ code {
     color: var(--vscode-textLink-activeForeground);
     text-decoration: underline;
 }
+
+/* Eval quality section */
+.eval-item {
+    padding: 12px 0;
+}
+
+.eval-item-heading {
+    font-size: 14px;
+    font-weight: 600;
+    margin: 0 0 12px 0;
+}
+
+.eval-item-separator {
+    margin: 24px 0;
+    border: none;
+    border-top: 1px solid var(--vscode-panel-border);
+}
+
+.eval-pass-rate {
+    font-size: 16px;
+    font-weight: 600;
+    margin-bottom: 8px;
+}
+
+.eval-delta {
+    font-size: 14px;
+    color: var(--vscode-descriptionForeground);
+    margin-bottom: 8px;
+}
+
+.eval-previous-delta {
+    font-size: 14px;
+    color: var(--vscode-descriptionForeground);
+    margin-bottom: 8px;
+}
+
+.eval-blind {
+    font-size: 13px;
+    color: var(--vscode-descriptionForeground);
+    margin-bottom: 8px;
+}
+
+.eval-activation {
+    font-size: 13px;
+    color: var(--vscode-descriptionForeground);
+    margin-bottom: 8px;
+}
+
+.eval-meta {
+    font-size: 12px;
+    color: var(--vscode-descriptionForeground);
+    margin-bottom: 12px;
+}
+
+.eval-history {
+    margin: 12px 0;
+}
+
+.eval-history-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+}
+
+.eval-history-table th {
+    text-align: left;
+    padding: 8px;
+    border-bottom: 1px solid var(--vscode-panel-border);
+    font-weight: 600;
+}
+
+.eval-history-table td {
+    padding: 6px 8px;
+    border-bottom: 1px solid var(--vscode-panel-border);
+}
+
+.eval-caveat {
+    font-size: 11px;
+    color: var(--vscode-descriptionForeground);
+    font-style: italic;
+    margin: 12px 0;
+}
+
+.eval-item .btn {
+    margin-top: 12px;
+}
+
+/* Primary button (used by contribute and eval report buttons) */
+.primary-button {
+    margin-top: 14px;
+    padding: 7px 13px;
+    border: 0;
+    border-radius: 4px;
+    background: var(--vscode-button-background);
+    color: var(--vscode-button-foreground);
+    cursor: pointer;
+    font-size: 12px;
+}
+
+.primary-button:hover {
+    background: var(--vscode-button-hoverBackground);
+}
+
+.primary-button:focus-visible {
+    outline: 1px solid var(--df-color-primary, var(--vscode-focusBorder));
+    outline-offset: 2px;
+}

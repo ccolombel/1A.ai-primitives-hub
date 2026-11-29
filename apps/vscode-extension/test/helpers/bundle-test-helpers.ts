@@ -162,6 +162,35 @@ export class BundleBuilder {
     return this;
   }
 
+  public withName(name: string): BundleBuilder {
+    this.bundle.name = name;
+    return this;
+  }
+
+  public withEvalSummary(evalSummary: any): BundleBuilder {
+    this.bundle.evals = evalSummary;
+    return this;
+  }
+
+  /**
+   * Create a simple bundle with just id and version
+   * @param id
+   * @param version
+   */
+  public constructor(id?: string, version?: string) {
+    if (id) {
+      this.bundle.id = id;
+      this.bundle.name = id;
+      this.bundle.sourceId = TEST_SOURCE_IDS.LOCAL;
+      this.bundle.manifestUrl = `https://example.com/${id}/manifest.yml`;
+      this.bundle.downloadUrl = `https://example.com/${id}/bundle.zip`;
+      this.bundle.author = TEST_DEFAULTS.AUTHOR;
+    }
+    if (version) {
+      this.withVersion(version);
+    }
+  }
+
   public build(): Bundle {
     if (!this.bundle.id || !this.bundle.version) {
       throw new Error('Bundle must have id and version. Call withVersion() before build()');

@@ -1,6 +1,9 @@
 /**
  * Core type definitions for the AI Primitives Hub system
  */
+import type {
+  EvalSummary,
+} from '@ai-primitives-hub/core';
 import {
   McpServersManifest,
   VSCodeMcpInputDefinition,
@@ -87,6 +90,7 @@ export interface Bundle {
     algorithm: string;
     hash: string;
   };
+  evals?: EvalSummary;
   readmeUrl?: string; // URL to the README asset (if available)
   readme?: string;
   readmeRevision?: string; // Source revision the cached readme corresponds to (e.g. release tag, commit sha)
