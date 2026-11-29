@@ -46,7 +46,10 @@ for options, failure policies, and exit codes.
 ```bash
 ai-primitives-hub bundle build --collection-file collections/example.collection.yml --version 1.0.0
 ai-primitives-hub bundle build --collection-file collections/example.collection.yml --version 1.0.0 --layout apm
+ai-primitives-hub bundle build --collection-file collections/example.collection.yml --version 1.0.0 --eval-summary eval-summary.json
 ```
+
+Pass `--eval-summary <file>` to embed an evaluation summary (from `eval summarize`) in the deployment manifest.
 
 For a governed build, commit the collection manifest and its source files before
 building. If a referenced item lives in a Git submodule, the build reads it and
@@ -217,6 +220,17 @@ Rates the collections (or skills) of a source checkout from a security scan: eac
 - **Risk.** `low` from 90, `medium` from 70, `high` from 40, otherwise `critical`.
 - **Gate.** `--fail-on` (default `CRITICAL`; `none` disables) fails when any bundle scores below `CRITICAL` 40, `HIGH` 70, `MEDIUM` 90 or `LOW` 100. The exit code is 1 when the gate fails, 0 when it passes, 64 for invalid options, 65 for an incomplete scan or unreadable findings, and 74 for a failed write.
 - **Reports.** `--report-json` writes `security-rating-report.json` (schema `security-rating-report.schema.json`, `schemaVersion` 1) and `--report-markdown` a summary suited to a job summary or pull-request comment. Existing files are not replaced unless `--overwrite` is set, and neither file is written when either already exists. The two paths must differ. `--repository` and `--commit` default to `GITHUB_REPOSITORY` and `GITHUB_SHA`; `--tag` defaults to `GITHUB_REF_NAME` only when `GITHUB_REF_TYPE` is `tag`, otherwise it is empty. `--scanner-name` records which scanner produced the findings (default `ai-primitives-hub-security`, or `unspecified` with `--findings`). `-o json|yaml|ndjson` prints the report in the standard envelope.
+
+## Eval Summarize (CLI)
+
+`ai-primitives-hub eval summarize --workspace <dir> --evals-file <file> --item-id <id> --harness <text> --framework-version <text> --out-file <file> [options]`
+
+Converts a skill-eval workspace (iteration-N directories with benchmark.json) into an eval summary JSON file for embedding in bundle manifests with `bundle build --eval-summary`. When `--evals-file` is a relative path and passes validation (no leading `/`, no `\`, no `..` segments), the command sets `suite.path` to enable the "Open eval cases" button in the Quality section. Absolute or unsafe paths omit `suite.path` with a warning.
+
+- **Required options:** `--workspace` (workspace directory), `--evals-file` (path to evals.json for evalCount and sha256), `--item-id` (item id for the summary), `--harness` (harness identifier, e.g. claude-code), `--framework-version` (framework version), `--out-file` (output file path)
+- **Optional:** `--kind <kind>` (primitive kind, default: skill), `--report-url <https-url>` (HTTPS URL to evaluation report), `--up-to-iteration <N>` (include only iterations up to N), `--activation <file>` (path to triggers JSON file), `--overwrite` (replace existing output file), `-o <format>` (output format: text, json, yaml, ndjson)
+- **Exit codes:** 0 for success, 64 for invalid options, 65 for validation errors (EVALS.* errors, bad JSON), 74 for I/O failures
+
 ## Doctor Diagnostics (CLI)
 
 `ai-primitives-hub doctor diagnostics [--primitives [--kinds <csv>] [--targets <csv>] [--scopes <csv>]] [--retain-workspace] [-v] [-o <format>]`

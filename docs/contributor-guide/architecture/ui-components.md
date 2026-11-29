@@ -182,6 +182,77 @@ Listens to multiple registry and hub manager events:
 - Source items: `SOURCE`, `ADD_SOURCE`
 - Discovery items: `DISCOVER_ROOT`, `DISCOVER_CATEGORY`, etc.
 
+## Evaluation Quality UI (Prototype)
+
+The marketplace displays LLM evaluation results for primitives when the bundle's `deployment-manifest.yml` includes an `evals` property.
+
+### Evaluated Badge
+
+Appears on bundle tiles when evaluation data is present. Badge format:
+- **Known delta**: "Evaluated · +16 pts with skill" (shows percentage point improvement)
+- **Unknown delta**: "Evaluated · 87% pass" (baseline only, no comparison)
+- **Multiple primitives**: "Evaluated · 2 primitives"
+- **Negative delta**: Uses U+2212 minus sign (−5 pts)
+
+Tooltip shows framework, model, date, and case count.
+
+### Quality Section
+
+Rendered in the bundle details panel when evaluation data is present. Shows:
+
+**Pass Rates and Delta:**
+- With skill / without skill percentages
+- Delta in points (e.g., "+16 points")
+- Previous version comparison when available
+
+**Blind Comparison:**
+- LLM-judged wins/losses/ties
+- Mode: "vs no skill" (baseline) or "vs previous version" (regression)
+
+**Activation Metrics (optional):**
+- Skill triggering accuracy when measured
+- Format: "Picked when it should: 7/7 · when it shouldn't: 0/4"
+
+**Trial Aggregation (when multiple trials):**
+- Shows range across trials: "Across 3 trials: with skill 79–94%, without 60–83%"
+- En dash (–) used between bounds
+
+**Metadata:**
+- Evaluation run details (cases, models, harness, date)
+- Token usage and API time
+- Link to full report when available
+- "Open eval cases" button when `suite.path` is present (set by `eval summarize` from `--evals-file`):
+  - Opens local file in workspace if found
+  - Uses `gsf.skillEditor.evals` custom editor if installed (wherka extension)
+  - Falls back to default text editor if custom editor not available
+  - Falls back to GitHub blob URL with confirmation modal if file not found locally
+  - Shows info message to open repository in VS Code if no other option available
+
+**History Table:**
+- Per-iteration pass rates (with/without skill)
+- Historical progression
+
+**Caveat:**
+- Trial count, grading method, and prototype status
+- Format: "3 trials, one model, LLM-graded. [activation note] Prototype."
+
+### Implementation
+
+**View Model:**
+- `eval-quality-view.ts`: Transforms `EvalSummary` into presentation-ready `EvalQualityView`
+- Formats numbers, creates caveat/trialsRange lines, describes badge
+
+**Rendering:**
+- `eval-quality-section.ts`: Renders HTML for Quality section
+- HTML-escapes all untrusted content (models, harness, URLs)
+- Validates report URLs (HTTPS only)
+
+**Data Flow:**
+1. `deployment-manifest.yml` contains `evals` property (embedded by `bundle build --eval-summary`)
+2. Marketplace loads manifest with `BundleMetadataReader`
+3. View model transforms to `EvalQualityView`
+4. Renderer creates HTML for details panel
+
 ## See Also
 
 - [Installation Flow](./installation-flow.md) — What happens on install

@@ -176,6 +176,67 @@ Make sure to provide a readme for your collections. This is what gets displayed 
 
 This allows multiple collections to safely share common MCP servers without conflicts.
 
+## Evaluation Summaries
+
+The optional `evals` property embeds LLM evaluation results for primitives in the bundle, populated by `bundle build --eval-summary`:
+
+```yaml
+evals:
+  schemaVersion: 1
+  items:
+    green-code-skill:
+      kind: skill
+      framework:
+        name: skill-eval
+        version: 1.0.0
+      suite:
+        evalCount: 10
+        sha256: a1b2c3d4...
+      latest:
+        iteration: 3
+        date: "2026-11-27T12:00:00Z"
+        evalsRun: 10
+        harness: claude-code
+        models: ["claude-sonnet-4.5"]
+        passRate:
+          withSkill: 0.87
+          withoutSkill: 0.71
+          previous: null
+        blindComparison:
+          mode: baseline
+          skillWins: 15
+          otherWins: 6
+          ties: 9
+        usage:
+          totalTokens: 3000
+          durationSeconds: 30
+        reportUrl: "https://example.com/report"
+        trials:  # Present when N ≥ 2 trials aggregated
+          count: 3
+          passRateWithSkill:
+            min: 0.79
+            max: 0.94
+          passRateWithoutSkill:
+            min: 0.60
+            max: 0.83
+      history:
+        - iteration: 1
+          date: "2026-11-01T10:00:00Z"
+          skillVersion: "1.0.0"
+          evalsRun: 10
+          passRateWithSkill: 0.80
+          passRateWithoutSkill: 0.60
+          totalTokens: 900
+```
+
+**Key Fields:**
+- `latest.passRate`: Pass rates with skill, without skill (baseline), and vs previous version
+- `latest.blindComparison`: LLM-judged wins/losses/ties (baseline or regression mode)
+- `latest.trials`: When multiple independent trials are aggregated, shows count and min/max ranges
+- `history`: Historical results per iteration
+
+The extension's marketplace displays evaluation results as a **Quality** section with an **Evaluated** badge showing the delta (e.g., "+16 pts with skill"). See [eval-summary.schema.json](../../packages/core/src/public/schemas/eval-summary.schema.json) for the complete schema.
+
 ## Validation
 
 Open the Command Palette (`Ctrl+Shift+P` on Windows/Linux or `Cmd+Shift+P` on

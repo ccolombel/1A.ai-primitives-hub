@@ -34,6 +34,14 @@ indexing; they remain available to the regular bundle catalog.
 2. Click **Install** (or **Update** if newer version exists)
 3. Badge shows "✓ Installed" with version
 
+## Evaluation Quality (Prototype)
+
+Bundles with evaluated primitives show an **Evaluated** badge on their marketplace card. The badge displays the LLM evaluation pass rate or the performance improvement compared to running without the skill. Click on a bundle to view the full Quality section with detailed metrics including pass rates, blind comparison results, skill triggering accuracy (when measured), and evaluation history.
+
+> Screenshot placeholder: the bundle details panel showing the Quality section with pass rates with and without the skill, change vs the previous version, blind comparison, triggering accuracy, trial range and history.
+
+> **Note:** This is a prototype. Results come from LLM-graded runs with one model, aggregated over one or more independent trials; treat them as indicative.
+
 ## Updates
 
 - **Check for updates:** Right-click a bundle and select **Check for Updates**.
