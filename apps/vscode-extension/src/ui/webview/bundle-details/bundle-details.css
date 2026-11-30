@@ -277,15 +277,15 @@ code {
     text-decoration: underline;
 }
 
-/* Eval quality section */
+/* Eval quality section: three questions, each a number and a chart (theme colors only).
+   No tabular-nums: Amadeus Neue's tabular figures render like a monospace face. */
 .eval-item {
+    --eval-with: var(--vscode-charts-blue, var(--df-color-primary));
+    --eval-without: var(--vscode-descriptionForeground);
+    --eval-good: var(--vscode-charts-green, var(--df-color-success));
+    --eval-bad: var(--vscode-charts-red, var(--vscode-errorForeground));
+    --eval-rule: var(--vscode-widget-border, var(--vscode-panel-border));
     padding: 12px 0;
-}
-
-.eval-item-heading {
-    font-size: 14px;
-    font-weight: 600;
-    margin: 0 0 12px 0;
 }
 
 .eval-item-separator {
@@ -294,73 +294,218 @@ code {
     border-top: 1px solid var(--vscode-panel-border);
 }
 
-.eval-pass-rate {
-    font-size: 16px;
+.eval-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 12px;
+    margin-bottom: 14px;
+}
+
+.eval-item-heading {
+    font-size: 14px;
     font-weight: 600;
-    margin-bottom: 8px;
+    margin: 0;
 }
 
-.eval-delta {
-    font-size: 14px;
+.eval-kind,
+.eval-when {
     color: var(--vscode-descriptionForeground);
-    margin-bottom: 8px;
+    font-weight: 400;
 }
 
-.eval-previous-delta {
-    font-size: 14px;
-    color: var(--vscode-descriptionForeground);
-    margin-bottom: 8px;
-}
-
-.eval-blind {
-    font-size: 13px;
-    color: var(--vscode-descriptionForeground);
-    margin-bottom: 8px;
-}
-
-.eval-activation {
-    font-size: 13px;
-    color: var(--vscode-descriptionForeground);
-    margin-bottom: 8px;
-}
-
-.eval-meta {
-    font-size: 12px;
-    color: var(--vscode-descriptionForeground);
-    margin-bottom: 12px;
-}
-
-.eval-history {
-    margin: 12px 0;
-}
-
-.eval-history-table {
-    width: 100%;
-    border-collapse: collapse;
+.eval-when {
+    margin-left: auto;
     font-size: 12px;
 }
 
-.eval-history-table th {
-    text-align: left;
-    padding: 8px;
-    border-bottom: 1px solid var(--vscode-panel-border);
+.eval-tiles {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 12px;
+}
+
+.eval-tile {
+    display: grid;
+    align-content: start;
+    gap: 10px;
+    padding: 14px 16px 16px;
+    border: 1px solid var(--eval-rule);
+    border-radius: 6px;
+    background: var(--vscode-editorWidget-background, transparent);
+    font-size: 13px;
+}
+
+.eval-q,
+.eval-note {
+    font-size: 12px;
+    color: var(--vscode-descriptionForeground);
+}
+
+.eval-line {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+}
+
+.eval-big {
+    font-size: 26px;
+    font-weight: 600;
+    line-height: 1.1;
+}
+
+.eval-big small {
+    margin-left: 5px;
+    font-size: 13px;
+    font-weight: 400;
+    color: var(--vscode-descriptionForeground);
+}
+
+.eval-gain {
     font-weight: 600;
 }
 
-.eval-history-table td {
-    padding: 6px 8px;
-    border-bottom: 1px solid var(--vscode-panel-border);
+.eval-item .good { color: var(--eval-good); }
+.eval-item .bad { color: var(--eval-bad); }
+
+/* Range chart: points and bands positioned in percent of [axisMin, 100] */
+.eval-chart {
+    display: grid;
+    gap: 4px;
+}
+
+.eval-track,
+.eval-axis {
+    display: grid;
+    grid-template-columns: 52px 1fr 36px;
+    align-items: center;
+    gap: 8px;
+}
+
+.eval-track {
+    min-height: 20px;
+}
+
+.eval-lbl {
+    font-size: 12px;
+    color: var(--vscode-descriptionForeground);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.eval-v {
+    font-size: 12px;
+    font-weight: 600;
+    text-align: right;
+}
+
+.eval-rail {
+    position: relative;
+    height: 6px;
+    border-radius: 3px;
+    background: color-mix(in srgb, var(--eval-without) 20%, transparent);
+}
+
+.eval-band {
+    position: absolute;
+    top: -2px;
+    height: 10px;
+    border-radius: 5px;
+}
+
+.eval-band.w { background: color-mix(in srgb, var(--eval-with) 45%, transparent); }
+.eval-band.wo { background: color-mix(in srgb, var(--eval-without) 45%, transparent); }
+
+.eval-pt {
+    position: absolute;
+    top: 50%;
+    width: 11px;
+    height: 11px;
+    border-radius: 50%;
+    transform: translate(-50%, -50%);
+    box-sizing: border-box;
+}
+
+.eval-pt.w { background: var(--eval-with); }
+.eval-pt.wo { background: var(--vscode-editor-background); border: 2px solid var(--eval-without); }
+.eval-pt.prev { background: var(--vscode-editor-background); border: 2px solid var(--eval-with); }
+
+.eval-axis {
+    font-size: 10px;
+    color: var(--vscode-descriptionForeground);
+}
+
+.eval-ticks {
+    display: flex;
+    justify-content: space-between;
+}
+
+/* Triggering dots: filled = picked, dashed = missed, red = picked when it should not be */
+.eval-dots {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 3px;
+}
+
+.eval-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 2px;
+    border: 1px solid var(--eval-without);
+    box-sizing: border-box;
+}
+
+.eval-dot.on { background: var(--eval-with); border-color: var(--eval-with); }
+.eval-dot.miss { border-style: dashed; }
+.eval-dot.bad { background: var(--eval-bad); border-color: var(--eval-bad); }
+
+.eval-line2 {
+}
+
+/* Blind comparison: wins, ties, losses */
+.eval-split {
+    display: flex;
+    height: 8px;
+    border-radius: 4px;
+    overflow: hidden;
+    background: color-mix(in srgb, var(--eval-without) 20%, transparent);
+}
+
+.eval-split-w { background: var(--eval-with); }
+.eval-split-t { background: color-mix(in srgb, var(--eval-without) 55%, transparent); }
+.eval-split-o { background: var(--eval-without); }
+
+.eval-how {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 18px;
+    margin-top: 16px;
+    padding-top: 12px;
+    border-top: 1px solid var(--eval-rule);
+    font-size: 12px;
+    color: var(--vscode-descriptionForeground);
+}
+
+.eval-how-h {
+    font-weight: 600;
+    color: var(--vscode-foreground);
+}
+
+.eval-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
 }
 
 .eval-caveat {
+    margin-left: auto;
+    margin-top: 14px;
     font-size: 11px;
-    color: var(--vscode-descriptionForeground);
     font-style: italic;
-    margin: 12px 0;
-}
-
-.eval-item .btn {
-    margin-top: 12px;
+    color: var(--vscode-descriptionForeground);
 }
 
 /* Primary button (used by contribute and eval report buttons) */
@@ -377,6 +522,16 @@ code {
 
 .primary-button:hover {
     background: var(--vscode-button-hoverBackground);
+}
+
+.primary-button.secondary {
+    border: 1px solid var(--vscode-button-border, var(--vscode-panel-border));
+    background: var(--vscode-button-secondaryBackground, transparent);
+    color: var(--vscode-button-secondaryForeground, var(--vscode-foreground));
+}
+
+.primary-button.secondary:hover {
+    background: var(--vscode-button-secondaryHoverBackground, var(--vscode-toolbar-hoverBackground));
 }
 
 .primary-button:focus-visible {

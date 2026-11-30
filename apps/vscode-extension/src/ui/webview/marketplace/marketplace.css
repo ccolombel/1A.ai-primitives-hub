@@ -231,6 +231,13 @@ main { width: 100%; min-width: 0; }
 .version-badge { padding: 2px 6px; border-radius: 8px; background: var(--vscode-badge-background); color: var(--vscode-badge-foreground); font-size: 10px; }
 .version-badge.latest { background: var(--marketplace-success); color: var(--vscode-editor-background); }
 .eval-badge { align-self: flex-start; margin: 8px 0 4px 0; }
+.eval-badge-chart { display: inline-flex; align-items: center; gap: 7px; padding: 2px 9px 2px 2px; border: 1px solid var(--marketplace-border); border-radius: 999px; font-size: 11px; line-height: 1; color: var(--vscode-foreground); white-space: nowrap; }
+.eval-badge-label { display: inline-flex; align-items: center; gap: 4px; padding: 3px 7px 3px 5px; border-radius: 999px; background: var(--vscode-badge-background); color: var(--vscode-badge-foreground); }
+.eval-badge-without { color: var(--marketplace-muted); }
+.eval-badge-with { font-weight: 600; }
+.eval-badge-line line { stroke: var(--vscode-charts-blue, var(--marketplace-accent)); stroke-width: 2; }
+.eval-badge-line .from { fill: var(--vscode-editor-background); stroke: var(--marketplace-muted); stroke-width: 1.5; }
+.eval-badge-line .to { fill: var(--vscode-charts-blue, var(--marketplace-accent)); }
 
 .categories-section { margin-top: 4px; }
 .category-pills { display: flex; flex-wrap: wrap; gap: 7px; }

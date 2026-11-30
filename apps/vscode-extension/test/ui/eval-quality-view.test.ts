@@ -174,7 +174,7 @@ suite('describeEvalQuality', () => {
 
     const result = describeEvalQuality(summary);
 
-    assert.strictEqual(result.badge.tooltip, 'skill-eval · gpt-6-luna · 2026-12-01 · 8 cases');
+    assert.strictEqual(result.badge.tooltip, 'Eval results: share of checks met, 8 cases · gpt-6-luna, LLM-graded · 2026-12-01');
   });
 
   test('tooltip with multiple models', () => {
@@ -203,7 +203,7 @@ suite('describeEvalQuality', () => {
 
     const result = describeEvalQuality(summary);
 
-    assert.strictEqual(result.badge.tooltip, 'skill-eval · gpt-6-luna, claude-sonnet-4.5 · 2026-12-01 · 8 cases');
+    assert.strictEqual(result.badge.tooltip, 'Eval results: share of checks met, 8 cases · gpt-6-luna, claude-sonnet-4.5, LLM-graded · 2026-12-01');
   });
 
   test('tokens formatting: 1.2M', () => {
@@ -800,5 +800,132 @@ suite('describeEvalQuality', () => {
 
     assert.strictEqual(result.items[0].evalCasesPath, null);
     assert.strictEqual(result.items[0].evalCasesUrl, null);
+  });
+});
+
+suite('describeEvalQuality: numbers for the charts and the badge', () => {
+  type Item = EvalSummary['items'][string];
+
+  const v020 = (): Item => ({
+    kind: 'skill',
+    framework: { name: 'skill-eval', version: 'skill-eval 2b78340' },
+    suite: { evalCount: 8, sha256: 'abc', path: 'evals/skills/green-code-skill/evals.json' },
+    latest: {
+      iteration: 2,
+      date: '2026-11-27T20:06:26Z',
+      evalsRun: 8,
+      harness: 'copilot-cli 1.0.106',
+      models: ['gpt-6-luna'],
+      passRate: { withSkill: 0.9542, withoutSkill: 0.7146, previous: 0.8708 },
+      blindComparison: { mode: 'regression', skillWins: 15, otherWins: 9, ties: 0 },
+      usage: { totalTokens: 13_221_857, durationSeconds: 2345.953 },
+      reportUrl: 'https://example.com/report/',
+      trials: { count: 3, passRateWithSkill: { min: 0.9437, max: 0.9688 }, passRateWithoutSkill: { min: 0.6, max: 0.8313 } },
+      activation: { shouldTrigger: { total: 18, triggered: 15 }, shouldNotTrigger: { total: 18, triggered: 0 } }
+    },
+    history: [
+      { iteration: 1, date: '2026-11-27T19:22:25Z', skillVersion: '0.1.0', evalsRun: 8, passRateWithSkill: 0.8708, passRateWithoutSkill: 0.7146, totalTokens: 16_655_906 },
+      { iteration: 2, date: '2026-11-27T20:06:26Z', skillVersion: '0.2.0', evalsRun: 8, passRateWithSkill: 0.9542, passRateWithoutSkill: 0.7146, totalTokens: 13_221_857 }
+    ]
+  });
+
+  const view = (item: Item, extra: Record<string, Item> = {}) =>
+    describeEvalQuality({ schemaVersion: 1, items: { 'green-code-skill': item, ...extra } });
+
+  test('range carries the mean and the lowest and highest trial, in percent', () => {
+    const item = view(v020()).items[0];
+    assert.deepStrictEqual(item.range, {
+      withSkill: { mean: 95, min: 94, max: 97 },
+      withoutSkill: { mean: 71, min: 60, max: 83 },
+      trialsCount: 3
+    });
+  });
+
+  test('range without trials uses the mean as lowest and highest', () => {
+    const base = v020();
+    const { trials: _trials, ...latest } = base.latest;
+    const item = view({ ...base, latest }).items[0];
+    assert.deepStrictEqual(item.range, {
+      withSkill: { mean: 95, min: 95, max: 95 },
+      withoutSkill: { mean: 71, min: 71, max: 71 },
+      trialsCount: null
+    });
+  });
+
+  test('range has no without-skill row when there is no without-skill score', () => {
+    const base = v020();
+    const item = view({ ...base, latest: { ...base.latest, passRate: { ...base.latest.passRate, withoutSkill: null } } }).items[0];
+    assert.strictEqual(item.range.withoutSkill, null);
+  });
+
+  test('activation and blind comparison counts are passed through', () => {
+    const item = view(v020()).items[0];
+    assert.deepStrictEqual(item.activationCounts, { should: { triggered: 15, total: 18 }, shouldNot: { triggered: 0, total: 18 } });
+    assert.deepStrictEqual(item.blindCounts, { mode: 'regression', skillWins: 15, otherWins: 9, ties: 0 });
+  });
+
+  test('activation counts are null when triggering was not measured', () => {
+    const base = v020();
+    const item = view({ ...base, latest: { ...base.latest, activation: null } }).items[0];
+    assert.strictEqual(item.activationCounts, null);
+  });
+
+  test('previous carries its percent and the previous skill version', () => {
+    assert.deepStrictEqual(view(v020()).items[0].previous, { percent: 87, label: 'v0.1.0' });
+  });
+
+  test('previous is labelled "previous version" when that entry has no skill version', () => {
+    const base = v020();
+    const history = [{ ...base.history[0], skillVersion: null }, base.history[1]];
+    assert.deepStrictEqual(view({ ...base, history }).items[0].previous, { percent: 87, label: 'previous version' });
+  });
+
+  test('previous is null without a previous score', () => {
+    const base = v020();
+    const item = view({ ...base, latest: { ...base.latest, passRate: { ...base.latest.passRate, previous: null } } }).items[0];
+    assert.strictEqual(item.previous, null);
+  });
+
+  test('history is oldest first', () => {
+    const base = v020();
+    const item = view({ ...base, history: [base.history[1], base.history[0]] }).items[0];
+    assert.deepStrictEqual(item.history.map((h) => h.skillVersion), ['0.1.0', '0.2.0']);
+  });
+
+  test('axis starts at 50% when every value is at least 50%', () => {
+    assert.strictEqual(view(v020()).items[0].axisMin, 50);
+  });
+
+  test('axis starts at the nearest lower ten below the smallest value', () => {
+    const base = v020();
+    const latest = {
+      ...base.latest,
+      passRate: { ...base.latest.passRate, withoutSkill: 0.35 },
+      trials: { count: 3, passRateWithSkill: { min: 0.9437, max: 0.9688 }, passRateWithoutSkill: { min: 0.31, max: 0.4 } }
+    };
+    assert.strictEqual(view({ ...base, latest }).items[0].axisMin, 30);
+  });
+
+  test('badge carries both percents, an aria label and a tooltip that names evals', () => {
+    const badge = view(v020()).badge;
+    assert.strictEqual(badge.withSkillPercent, 95);
+    assert.strictEqual(badge.withoutSkillPercent, 71);
+    assert.strictEqual(badge.ariaLabel, 'Evaluated: 71% of checks met without the skill, 95% with it');
+    assert.strictEqual(badge.tooltip, 'Eval results: share of checks met, 8 cases × 3 trials · gpt-6-luna, LLM-graded · 2026-11-27');
+  });
+
+  test('badge without a without-skill score has only the with-skill percent', () => {
+    const base = v020();
+    const badge = view({ ...base, latest: { ...base.latest, passRate: { ...base.latest.passRate, withoutSkill: null } } }).badge;
+    assert.strictEqual(badge.withSkillPercent, 95);
+    assert.strictEqual(badge.withoutSkillPercent, null);
+    assert.strictEqual(badge.ariaLabel, 'Evaluated: 95% of checks met with the skill');
+  });
+
+  test('badge for several items has no percents', () => {
+    const badge = view(v020(), { other: v020() }).badge;
+    assert.strictEqual(badge.withSkillPercent, null);
+    assert.strictEqual(badge.withoutSkillPercent, null);
+    assert.strictEqual(badge.ariaLabel, 'Evaluated · 2 primitives');
   });
 });

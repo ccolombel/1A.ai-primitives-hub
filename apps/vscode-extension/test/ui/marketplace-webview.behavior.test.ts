@@ -544,14 +544,17 @@ suite('Marketplace webview behavior', () => {
     }
   });
 
-  test('renders the eval badge with its tooltip', () => {
+  test('renders the eval badge as a with/without chart labelled Evaluated', () => {
     const harness = createHarness();
     try {
       const bundle = {
         ...makeBundle(),
         evalQuality: {
-          label: 'Evaluated · +34 pts with skill',
-          tooltip: 'skill-eval · gpt-6-luna · 2026-12-01 · 8 cases'
+          label: 'Evaluated · +24 pts with skill',
+          tooltip: 'Eval results: share of checks met, 8 cases × 3 trials · gpt-6-luna, LLM-graded · 2026-11-27',
+          ariaLabel: 'Evaluated: 71% of checks met without the skill, 95% with it',
+          withSkillPercent: 95,
+          withoutSkillPercent: 71
         }
       };
       loadBundles(harness, bundle);
@@ -559,8 +562,91 @@ suite('Marketplace webview behavior', () => {
       const { document } = harness.dom.window;
       const badge = document.querySelector('.eval-badge');
       assert.ok(badge, 'eval badge should be present');
-      assert.strictEqual(badge.textContent, 'Evaluated · +34 pts with skill');
-      assert.strictEqual(badge.getAttribute('title'), 'skill-eval · gpt-6-luna · 2026-12-01 · 8 cases');
+      assert.strictEqual(badge.getAttribute('role'), 'img');
+      assert.strictEqual(badge.getAttribute('aria-label'), 'Evaluated: 71% of checks met without the skill, 95% with it');
+      assert.strictEqual(badge.getAttribute('title'), 'Eval results: share of checks met, 8 cases × 3 trials · gpt-6-luna, LLM-graded · 2026-11-27');
+      assert.strictEqual(badge.querySelector('.eval-badge-label')?.textContent, 'Evaluated');
+      assert.ok(badge.querySelector('svg'), 'badge should draw the with/without line');
+      assert.strictEqual(badge.querySelector('.eval-badge-without')?.textContent, '71%');
+      assert.strictEqual(badge.querySelector('.eval-badge-with')?.textContent, '95% with skill');
+    } finally {
+      harness.dom.window.close();
+    }
+  });
+
+  test('renders the eval badge as text when there is no without-skill score', () => {
+    const harness = createHarness();
+    try {
+      const bundle = {
+        ...makeBundle(),
+        evalQuality: {
+          label: 'Evaluated · 86% pass',
+          tooltip: 'Eval results: share of checks met, 8 cases · gpt-6-luna, LLM-graded · 2026-12-01',
+          ariaLabel: 'Evaluated: 86% of checks met with the skill',
+          withSkillPercent: 86,
+          withoutSkillPercent: null
+        }
+      };
+      loadBundles(harness, bundle);
+
+      const { document } = harness.dom.window;
+      const badge = document.querySelector('.eval-badge');
+      assert.ok(badge, 'eval badge should be present');
+      assert.strictEqual(badge.textContent, 'Evaluated · 86% pass');
+      assert.strictEqual(badge.getAttribute('title'), 'Eval results: share of checks met, 8 cases · gpt-6-luna, LLM-graded · 2026-12-01');
+      assert.strictEqual(badge.querySelector('svg'), null);
+    } finally {
+      harness.dom.window.close();
+    }
+  });
+
+  test('renders a loss as text, never as a rising line', () => {
+    const harness = createHarness();
+    try {
+      const bundle = {
+        ...makeBundle(),
+        evalQuality: {
+          label: 'Evaluated · −9 pts with skill',
+          tooltip: 'Eval results: share of checks met, 8 cases · gpt-6-luna, LLM-graded · 2026-12-01',
+          ariaLabel: 'Evaluated: 71% of checks met without the skill, 62% with it',
+          withSkillPercent: 62,
+          withoutSkillPercent: 71
+        }
+      };
+      loadBundles(harness, bundle);
+
+      const { document } = harness.dom.window;
+      const badge = document.querySelector('.eval-badge');
+      assert.ok(badge, 'eval badge should be present');
+      assert.strictEqual(badge.querySelector('svg'), null, 'a loss must not be drawn as a line from without to with');
+      assert.strictEqual(badge.textContent, 'Evaluated · −9 pts with skill');
+    } finally {
+      harness.dom.window.close();
+    }
+  });
+
+  test('escapes the eval badge tooltip and label', () => {
+    const harness = createHarness();
+    try {
+      const bundle = {
+        ...makeBundle(),
+        evalQuality: {
+          label: 'Evaluated',
+          tooltip: '<img src=x onerror=alert(1)>',
+          ariaLabel: '"><script>alert(1)</script>',
+          withSkillPercent: 95,
+          withoutSkillPercent: 71
+        }
+      };
+      loadBundles(harness, bundle);
+
+      const { document } = harness.dom.window;
+      const badge = document.querySelector('.eval-badge');
+      assert.ok(badge, 'eval badge should be present');
+      assert.strictEqual(badge.getAttribute('title'), '<img src=x onerror=alert(1)>');
+      assert.strictEqual(badge.getAttribute('aria-label'), '"><script>alert(1)</script>');
+      assert.strictEqual(document.querySelector('.bundle-card script'), null);
+      assert.strictEqual(document.querySelector('.bundle-card img[src="x"]'), null);
     } finally {
       harness.dom.window.close();
     }

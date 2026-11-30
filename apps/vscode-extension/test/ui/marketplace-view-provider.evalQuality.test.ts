@@ -150,7 +150,8 @@ suite('MarketplaceViewProvider - Eval Quality UI', () => {
       ) as string;
 
       assert.ok(html.includes('Quality'), 'HTML should contain Quality section heading');
-      assert.ok(html.includes('pass with skill'), 'HTML should contain pass rate text');
+      assert.ok(html.includes('Does it help?'), 'HTML should contain the "Does it help?" tile');
+      assert.ok(html.includes('checks met with it'), 'HTML should contain the with-skill share');
     });
 
     test('bundle without eval summary does not show Quality section', () => {

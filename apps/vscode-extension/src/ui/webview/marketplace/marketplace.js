@@ -9,6 +9,36 @@
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#039;');
+
+  /**
+   * Eval quality badge. With both scores it draws the gain as a line from the without-skill score
+   * (hollow point) to the with-skill score (filled point), labelled "Evaluated"; otherwise it is text.
+   * The tooltip (native title, shown on hover) says how it was measured; aria-label gives the same reading.
+   * @param {{label: string, tooltip: string, ariaLabel?: string, withSkillPercent?: number|null, withoutSkillPercent?: number|null}|undefined} quality
+   * @returns {string}
+   */
+  const renderEvalBadge = (quality) => {
+    if (!quality) {
+      return '';
+    }
+    const title = ' title="' + escapeHtml(quality.tooltip) + '"';
+    // The line reads as a gain, so a loss (or a missing score) is shown as text: "Evaluated · −9 pts with skill".
+    if (typeof quality.withSkillPercent !== 'number' || typeof quality.withoutSkillPercent !== 'number'
+      || quality.withSkillPercent < quality.withoutSkillPercent) {
+      return '<span class="version-badge eval-badge"' + title + '>' + escapeHtml(quality.label) + '</span>';
+    }
+    const icon = '<svg width="11" height="11" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor"'
+      + ' d="M8 0a8 8 0 1 0 0 16A8 8 0 0 0 8 0Zm3.6 5.8-4.2 4.6a.7.7 0 0 1-1 0L4.4 8.5a.7.7 0 1 1 1-1l1.5 1.4 3.7-4a.7.7 0 0 1 1 1Z"/></svg>';
+    const line = '<svg class="eval-badge-line" width="52" height="10" viewBox="0 0 52 10" aria-hidden="true">'
+      + '<line x1="4" y1="5" x2="48" y2="5"/><circle class="from" cx="4" cy="5" r="3.5"/><circle class="to" cx="48" cy="5" r="4"/></svg>';
+    return '<span class="eval-badge eval-badge-chart" role="img" aria-label="' + escapeHtml(quality.ariaLabel || quality.label) + '"' + title + '>'
+      + '<span class="eval-badge-label">' + icon + 'Evaluated</span>'
+      + '<span class="eval-badge-without">' + Number(quality.withoutSkillPercent) + '%</span>'
+      + line
+      + '<span class="eval-badge-with">' + Number(quality.withSkillPercent) + '% with skill</span>'
+      + '</span>';
+  };
+
   let allBundles = [];
   let filterOptions = { tags: [], sources: [], environments: [] };
   let selectedSource = 'all';
@@ -1179,9 +1209,7 @@
         + '<div class="bundle-title">' + escapeHtml(bundle.name) + '</div>'
         + '<div class="bundle-author">by ' + escapeHtml(bundle.author || 'Unknown') + ' • ' + escapeHtml(formatVersionLabel(bundle.version)) + '</div>'
         + '</div>'
-        + (bundle.evalQuality
-          ? '<span class="version-badge eval-badge" title="' + escapeHtml(bundle.evalQuality.tooltip) + '">' + escapeHtml(bundle.evalQuality.label) + '</span>'
-          : '')
+        + renderEvalBadge(bundle.evalQuality)
 
         + '<div class="bundle-description">'
         + escapeHtml(bundle.description || 'No description available')

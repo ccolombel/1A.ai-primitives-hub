@@ -30,10 +30,40 @@ export interface EvalQualityItemView {
   trialsRange: string | null;
   evalCasesPath: string | null;
   evalCasesUrl: string | null;
+  /** Percent integers for the range chart; min = max = mean without trials. */
+  range: {
+    withSkill: PercentRange;
+    withoutSkill: PercentRange | null;
+    trialsCount: number | null;
+  };
+  activationCounts: {
+    should: { triggered: number; total: number };
+    shouldNot: { triggered: number; total: number };
+  } | null;
+  blindCounts: { mode: 'baseline' | 'regression'; skillWins: number; otherWins: number; ties: number } | null;
+  /** The previous version's with-skill percent and its label ("v0.1.0" or "previous version"). */
+  previous: { percent: number; label: string } | null;
+  /** Start of the shared percent axis: 50, or the nearest lower ten below the smallest value shown. */
+  axisMin: number;
+}
+
+export interface PercentRange {
+  mean: number;
+  min: number;
+  max: number;
+}
+
+export interface EvalQualityBadgeView {
+  label: string;
+  tooltip: string;
+  ariaLabel: string;
+  /** Both null when the bundle has several evaluated items. */
+  withSkillPercent: number | null;
+  withoutSkillPercent: number | null;
 }
 
 export interface EvalQualityView {
-  badge: { label: string; tooltip: string };
+  badge: EvalQualityBadgeView;
   items: EvalQualityItemView[];
 }
 
@@ -72,24 +102,28 @@ export function describeEvalQuality(
   return { badge, items };
 }
 
-function describeBadge(items: EvalQualityItemView[]): { label: string; tooltip: string } {
+function describeBadge(items: EvalQualityItemView[]): EvalQualityBadgeView {
   if (items.length === 0) {
-    return { label: 'Evaluated', tooltip: '' };
+    return { label: 'Evaluated', tooltip: '', ariaLabel: 'Evaluated', withSkillPercent: null, withoutSkillPercent: null };
   }
 
   const first = items[0];
-  let label: string;
+  const trials = first.range.trialsCount === null ? '' : ` × ${first.range.trialsCount} trials`;
+  const tooltip = `Eval results: share of checks met, ${first.evalsRun}${trials} · ${first.models}, LLM-graded · ${first.date}`;
 
-  if (items.length === 1) {
-    label = first.deltaPoints === null ? `Evaluated · ${first.withSkillPercent}% pass` : `Evaluated · ${formatSignedPoints(first.deltaPoints)} pts with skill`;
-  } else {
-    label = `Evaluated · ${items.length} primitives`;
+  if (items.length > 1) {
+    const multiLabel = `Evaluated · ${items.length} primitives`;
+    return { label: multiLabel, tooltip, ariaLabel: multiLabel, withSkillPercent: null, withoutSkillPercent: null };
   }
 
-  // Tooltip: `skill-eval · gpt-6-luna · 2026-12-01 · 8 cases`
-  const tooltip = `${first.framework} · ${first.models} · ${first.date} · ${first.evalsRun}`;
+  const label = first.deltaPoints === null
+    ? `Evaluated · ${first.withSkillPercent}% pass`
+    : `Evaluated · ${formatSignedPoints(first.deltaPoints)} pts with skill`;
+  const ariaLabel = first.withoutSkillPercent === null
+    ? `Evaluated: ${first.withSkillPercent}% of checks met with the skill`
+    : `Evaluated: ${first.withoutSkillPercent}% of checks met without the skill, ${first.withSkillPercent}% with it`;
 
-  return { label, tooltip };
+  return { label, tooltip, ariaLabel, withSkillPercent: first.withSkillPercent, withoutSkillPercent: first.withoutSkillPercent };
 }
 
 function describeItem(
@@ -116,7 +150,7 @@ function describeItem(
   const reportUrl = latest.reportUrl;
   const activation = describeActivation(latest.activation);
 
-  const historyView = history.map((h) => ({
+  const historyView = history.toSorted((a, b) => a.iteration - b.iteration).map((h) => ({
     iteration: h.iteration,
     date: h.date.split('T')[0],
     skillVersion: h.skillVersion,
@@ -154,6 +188,53 @@ function describeItem(
     }
   }
 
+  const percent = (x: number) => Math.round(x * 100);
+  const range = {
+    withSkill: latest.trials
+      ? { mean: withSkillPercent, min: percent(latest.trials.passRateWithSkill.min), max: percent(latest.trials.passRateWithSkill.max) }
+      : { mean: withSkillPercent, min: withSkillPercent, max: withSkillPercent },
+    withoutSkill: withoutSkillPercent === null
+      ? null
+      : (latest.trials?.passRateWithoutSkill
+        ? { mean: withoutSkillPercent, min: percent(latest.trials.passRateWithoutSkill.min), max: percent(latest.trials.passRateWithoutSkill.max) }
+        : { mean: withoutSkillPercent, min: withoutSkillPercent, max: withoutSkillPercent }),
+    trialsCount: latest.trials ? latest.trials.count : null
+  };
+
+  const activationCounts = latest.activation
+    ? {
+      should: { triggered: latest.activation.shouldTrigger.triggered, total: latest.activation.shouldTrigger.total },
+      shouldNot: { triggered: latest.activation.shouldNotTrigger.triggered, total: latest.activation.shouldNotTrigger.total }
+    }
+    : null;
+
+  const blindCounts = latest.blindComparison
+    ? {
+      mode: latest.blindComparison.mode,
+      skillWins: latest.blindComparison.skillWins,
+      otherWins: latest.blindComparison.otherWins,
+      ties: latest.blindComparison.ties
+    }
+    : null;
+
+  const previousEntry = history
+    .filter((h) => h.iteration < latest.iteration)
+    .reduce<typeof history[number] | null>((best, h) => (best === null || h.iteration > best.iteration ? h : best), null);
+  const previous = latest.passRate.previous === null
+    ? null
+    : {
+      percent: percent(latest.passRate.previous),
+      label: previousEntry?.skillVersion ? `v${previousEntry.skillVersion}` : 'previous version'
+    };
+
+  const shownValues = [
+    range.withSkill.min,
+    ...(range.withoutSkill ? [range.withoutSkill.min] : []),
+    ...(previous ? [previous.percent] : []),
+    ...historyView.map((h) => h.withSkillPercent)
+  ];
+  const axisMin = Math.min(50, Math.floor(Math.min(...shownValues) / 10) * 10);
+
   return {
     itemId,
     kind: item.kind,
@@ -176,7 +257,12 @@ function describeItem(
     caveat,
     trialsRange,
     evalCasesPath,
-    evalCasesUrl
+    evalCasesUrl,
+    range,
+    activationCounts,
+    blindCounts,
+    previous,
+    axisMin
   };
 }
 
