@@ -36,9 +36,16 @@ indexing; they remain available to the regular bundle catalog.
 
 ## Evaluation Quality (Prototype)
 
-Bundles with evaluated primitives show an **Evaluated** badge on their marketplace card. The badge displays the LLM evaluation pass rate or the performance improvement compared to running without the skill. Click on a bundle to view the full Quality section with detailed metrics including pass rates, blind comparison results, skill triggering accuracy (when measured), and evaluation history.
+Bundles with evaluated primitives show an **Evaluated** badge on their marketplace card. It draws the share of checks met without the skill and with it (for example 71% → 95%); hover over the badge to see how it was measured.
 
-> Screenshot placeholder: the bundle details panel showing the Quality section with pass rates with and without the skill, change vs the previous version, blind comparison, triggering accuracy, trial range and history.
+Click on a bundle to open its **Quality** section. It answers three questions, each with a number and a small chart:
+- **Does it help?** The share of checks met with the skill and without it, with the range over the trials.
+- **Is it used at the right time?** How often the agent picked the skill when it should, and when it should not (when measured).
+- **Is this version better?** The change since the previous version, and which answer a blind judge preferred.
+
+Below them, a line says how it was measured (cases, trials, model, tool), followed by **Open full report** and **Open eval cases**.
+
+> Screenshot placeholder: the bundle details panel showing the Quality section with its three tiles: "Does it help?" with the with/without range chart, "Is it used at the right time?" with the triggering dots, and "Is this version better?" with the versions on one axis and the blind comparison bar.
 
 > **Note:** This is a prototype. Results come from LLM-graded runs with one model, aggregated over one or more independent trials; treat them as indicative.
 

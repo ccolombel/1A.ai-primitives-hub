@@ -188,62 +188,44 @@ The marketplace displays LLM evaluation results for primitives when the bundle's
 
 ### Evaluated Badge
 
-Appears on bundle tiles when evaluation data is present. Badge format:
-- **Known delta**: "Evaluated · +16 pts with skill" (shows percentage point improvement)
-- **Unknown delta**: "Evaluated · 87% pass" (baseline only, no comparison)
-- **Multiple primitives**: "Evaluated · 2 primitives"
-- **Negative delta**: Uses U+2212 minus sign (−5 pts)
-
-Tooltip shows framework, model, date, and case count.
+Appears on bundle tiles when evaluation data is present.
+- **One primitive with both scores:** a pill labelled "Evaluated", then a small line from the without-skill score (hollow point, e.g. "71%") to the with-skill score (filled point, "95% with skill"). `role="img"` with an `aria-label` such as "Evaluated: 71% of checks met without the skill, 95% with it".
+- **No without-skill score:** text, "Evaluated · 87% pass".
+- **Multiple primitives:** text, "Evaluated · 2 primitives".
+- **Tooltip** (native `title`, shown on hover only): "Eval results: share of checks met, 8 cases × 3 trials · gpt-6-luna, LLM-graded · 2026-11-27" (the trials part only when trials exist).
 
 ### Quality Section
 
-Rendered in the bundle details panel when evaluation data is present. Shows:
+Rendered in the bundle details panel when evaluation data is present. Per primitive, a header (id, kind, "v0.2.0 · measured 2026-11-27") and up to three tiles, each answering one question with a number and a chart that has a text alternative:
 
-**Pass Rates and Delta:**
-- With skill / without skill percentages
-- Delta in points (e.g., "+16 points")
-- Previous version comparison when available
+| Tile | Shown when | Content |
+|---|---|---|
+| Does it help? | always | With-skill share of checks met, gain in points, a range chart (mean point and lowest–highest trial band) for with and without the skill; a baseline blind result ("Blind judge preferred the skill in 6 of 8") |
+| Is it used at the right time? | activation data exists | Picked when it should (dots: filled = picked, dashed = missed) and when it should not (red = wrongly picked); read from session logs, no judge |
+| Is this version better? | a previous score exists | Gain vs the previous version, every history entry on the same axis (oldest first), the regression blind result as a wins/ties/losses bar |
 
-**Blind Comparison:**
-- LLM-judged wins/losses/ties
-- Mode: "vs no skill" (baseline) or "vs previous version" (regression)
+Charts share one percent axis that starts at 50%, or at the nearest lower ten below the smallest value shown. Positions are CSS percentages of that axis, so the charts follow any panel width; tiles wrap to fewer columns in a narrow panel. Colors come from the VS Code theme (`--vscode-charts-*`, `--vscode-descriptionForeground`).
 
-**Activation Metrics (optional):**
-- Skill triggering accuracy when measured
-- Format: "Picked when it should: 7/7 · when it shouldn't: 0/4"
-
-**Trial Aggregation (when multiple trials):**
-- Shows range across trials: "Across 3 trials: with skill 79–94%, without 60–83%"
-- En dash (–) used between bounds
-
-**Metadata:**
-- Evaluation run details (cases, models, harness, date)
-- Token usage and API time
-- Link to full report when available
-- "Open eval cases" button when `suite.path` is present (set by `eval summarize` from `--evals-file`):
+Below the tiles:
+- **How it was measured:** cases × trials, "graded by an LLM (models)", triggering source, harness, framework, tokens and model API time.
+- **Buttons:** "Open full report" (HTTPS only) and "Open eval cases" when `suite.path` is present (set by `eval summarize` from `--evals-file`):
   - Opens local file in workspace if found
   - Uses `gsf.skillEditor.evals` custom editor if installed (wherka extension)
   - Falls back to default text editor if custom editor not available
   - Falls back to GitHub blob URL with confirmation modal if file not found locally
   - Shows info message to open repository in VS Code if no other option available
-
-**History Table:**
-- Per-iteration pass rates (with/without skill)
-- Historical progression
-
-**Caveat:**
-- Trial count, grading method, and prototype status
-- Format: "3 trials, one model, LLM-graded. [activation note] Prototype."
+- **Caveat:** trial count, grading method and prototype status, e.g. "3 trials, one model, LLM-graded. [activation note] Prototype."
 
 ### Implementation
 
 **View Model:**
 - `eval-quality-view.ts`: Transforms `EvalSummary` into presentation-ready `EvalQualityView`
 - Formats numbers, creates caveat/trialsRange lines, describes badge
+- Provides chart numbers: `range` (percent mean/min/max per arm), `activationCounts`, `blindCounts`, `previous`, `axisMin`
 
 **Rendering:**
-- `eval-quality-section.ts`: Renders HTML for Quality section
+- `eval-quality-section.ts`: Renders HTML for Quality section (tiles, range charts, dots, split bar)
+- `marketplace.js` `renderEvalBadge()`: renders the card badge
 - HTML-escapes all untrusted content (models, harness, URLs)
 - Validates report URLs (HTTPS only)
 
